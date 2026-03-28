@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: students
+    // Fields: id, name, email, phone, class, rollNumber, address, dob, admissionDate, status
+    //
+    // Collection: fees
+    // Fields: id, studentId, studentName, amount, date, month, year, status, receiptNumber
+    //
+    // Collection: attendance
+    // Fields: id, studentId, date, status, class
+    //
+    // Collection: results
+    // Fields: id, studentId, studentName, examType, marks, totalMarks, maxMarks, percentage, grade, date
+    //
+    // Collection: users
+    // Fields: uid, name, email, role
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        (request.auth.token.email == "vijaysonisir1@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isStaff() {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'staff';
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidStudent(data) {
+      return hasRequiredFields(data, ['id', 'name', 'class', 'rollNumber']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.class is string && data.class.size() > 0 &&
+             data.rollNumber is string &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('status' in data) || data.status in ['active', 'inactive']);
+    }
+
+    function isValidFee(data) {
+      return hasRequiredFields(data, ['studentId', 'amount', 'date', 'status']) &&
+             data.studentId is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is string &&
+             data.status in ['paid', 'pending'];
+    }
+
+    function isValidAttendance(data) {
+      return hasRequiredFields(data, ['studentId', 'date', 'status']) &&
+             data.studentId is string &&
+             data.date is string &&
+             data.status in ['present', 'absent', 'late'];
+    }
+
+    function isValidResult(data) {
+      return hasRequiredFields(data, ['studentId', 'examType', 'marks', 'totalMarks', 'percentage']) &&
+             data.studentId is string &&
+             data.examType is string &&
+             data.marks is map &&
+             data.totalMarks is number &&
+             data.percentage is number && data.percentage >= 0 && data.percentage <= 100;
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(data, ['uid', 'email', 'role']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.role in ['admin', 'staff'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /students/{studentId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidStudent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /fees/{feeId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidFee(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isStaff()) && isValidAttendance(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /results/{resultId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isStaff()) && isValidResult(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && userId == request.auth.uid && isValidUser(request.resource.data);
+      allow update: if isAdmin() || (isAuthenticated() && userId == request.auth.uid && request.resource.data.role == resource.data.role && isValidUser(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

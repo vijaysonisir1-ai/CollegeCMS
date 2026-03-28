@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Student personal and academic details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique student ID" },
+        "name": { "type": "string", "description": "Full name of the student" },
+        "email": { "type": "string", "format": "email", "description": "Student email address" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "class": { "type": "string", "description": "Current class/department" },
+        "rollNumber": { "type": "string", "description": "Class roll number" },
+        "address": { "type": "string", "description": "Residential address" },
+        "dob": { "type": "string", "format": "date", "description": "Date of birth" },
+        "admissionDate": { "type": "string", "format": "date", "description": "Date of admission" },
+        "status": { "type": "string", "enum": ["active", "inactive"], "description": "Current enrollment status" }
+      },
+      "required": ["id", "name", "class", "rollNumber"]
+    },
+    "Fee": {
+      "title": "Fee",
+      "description": "Fee payment record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique record ID" },
+        "studentId": { "type": "string", "description": "Reference to Student ID" },
+        "studentName": { "type": "string", "description": "Denormalized student name" },
+        "amount": { "type": "number", "description": "Fee amount" },
+        "date": { "type": "string", "format": "date", "description": "Payment date" },
+        "month": { "type": "string", "description": "Month for which fee is paid" },
+        "year": { "type": "number", "description": "Year for which fee is paid" },
+        "status": { "type": "string", "enum": ["paid", "pending"], "description": "Payment status" },
+        "receiptNumber": { "type": "string", "description": "Generated receipt number" }
+      },
+      "required": ["studentId", "amount", "date", "status"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique record ID" },
+        "studentId": { "type": "string", "description": "Reference to Student ID" },
+        "date": { "type": "string", "format": "date", "description": "Attendance date" },
+        "status": { "type": "string", "enum": ["present", "absent", "late"], "description": "Attendance status" },
+        "class": { "type": "string", "description": "Class/Department" }
+      },
+      "required": ["studentId", "date", "status"]
+    },
+    "Result": {
+      "title": "Result",
+      "description": "Academic performance record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique record ID" },
+        "studentId": { "type": "string", "description": "Reference to Student ID" },
+        "studentName": { "type": "string", "description": "Denormalized student name" },
+        "examType": { "type": "string", "description": "Type of exam (e.g., Midterm, Final)" },
+        "marks": { "type": "object", "description": "Subject-wise marks" },
+        "totalMarks": { "type": "number", "description": "Total marks obtained" },
+        "maxMarks": { "type": "number", "description": "Maximum possible marks" },
+        "percentage": { "type": "number", "description": "Calculated percentage" },
+        "grade": { "type": "string", "description": "Calculated grade" },
+        "date": { "type": "string", "format": "date", "description": "Result declaration date" }
+      },
+      "required": ["studentId", "examType", "marks", "totalMarks", "percentage"]
+    },
+    "User": {
+      "title": "User",
+      "description": "System user (Admin/Staff)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string", "description": "User's full name" },
+        "email": { "type": "string", "format": "email", "description": "User's email" },
+        "role": { "type": "string", "enum": ["admin", "staff"], "description": "User role" }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": { "schema": "Student", "description": "Collection of student records" },
+    "/fees/{feeId}": { "schema": "Fee", "description": "Collection of fee records" },
+    "/attendance/{attendanceId}": { "schema": "Attendance", "description": "Collection of attendance records" },
+    "/results/{resultId}": { "schema": "Result", "description": "Collection of result records" },
+    "/users/{userId}": { "schema": "User", "description": "Collection of system users" }
+  }
+}
